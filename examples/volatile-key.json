@@ -1,0 +1,30 @@
+{
+  "service": "checkout",
+  "note": "键里塞了 requestId：每次重试都是新键，去重表一条也拦不住",
+  "retry": {
+    "attempts": 3,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000,
+    "keyPolicy": "stable"
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/orders",
+      "effects": ["orders.insert"],
+      "idempotency": {
+        "key": { "expr": "tenant + ':' + requestId" },
+        "store": "dedupe",
+        "unique": true,
+        "claim": "insert-first",
+        "windowMs": 86400000,
+        "cachesErrors": false
+      },
+      "steps": [
+        { "op": "insert", "table": "dedupe", "key": "$key", "unique": true },
+        { "op": "effect", "name": "orders.insert", "rows": 1 },
+        { "op": "throw", "status": 504, "reason": "timeout" }
+      ]
+    }
+  ]
+}

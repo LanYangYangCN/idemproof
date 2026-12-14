@@ -1,0 +1,30 @@
+{
+  "service": "ledger",
+  "note": "先查后写且去重表没有唯一约束：两个并发请求同时读到「不存在」",
+  "retry": {
+    "attempts": 2,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/transfers",
+      "effects": ["ledger.debit"],
+      "idempotency": {
+        "key": { "expr": "tenant + ':' + body.clientKey" },
+        "store": "dedupe",
+        "unique": false,
+        "claim": "check-then-act",
+        "windowMs": 86400000,
+        "cachesErrors": false
+      },
+      "steps": [
+        { "op": "read", "table": "dedupe", "key": "$key" },
+        { "op": "effect", "name": "ledger.debit", "rows": 1 },
+        { "op": "insert", "table": "dedupe", "key": "$key", "unique": false },
+        { "op": "return", "status": 201 }
+      ]
+    }
+  ]
+}

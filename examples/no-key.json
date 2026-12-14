@@ -1,0 +1,20 @@
+{
+  "service": "billing",
+  "note": "POST 有副作用但没有幂等键：三次重试就是三次扣款",
+  "retry": {
+    "attempts": 3,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/pay",
+      "effects": ["payments.charge"],
+      "steps": [
+        { "op": "effect", "name": "payments.charge", "rows": 1 },
+        { "op": "throw", "status": 504, "reason": "timeout" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "service": "checkout",
+  "note": "正例：稳定键 + 唯一约束 + 排他先行，重试被折叠成一次",
+  "retry": {
+    "attempts": 3,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000,
+    "keyPolicy": "stable"
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/orders",
+      "effects": ["orders.insert"],
+      "idempotency": {
+        "key": { "expr": "tenant + ':' + body.clientKey" },
+        "store": "dedupe",
+        "unique": true,
+        "claim": "insert-first",
+        "windowMs": 86400000,
+        "cachesErrors": false
+      },
+      "steps": [
+        { "op": "insert", "table": "dedupe", "key": "$key", "unique": true },
+        { "op": "effect", "name": "orders.insert", "rows": 1 },
+        { "op": "return", "status": 201 }
+      ]
+    }
+  ]
+}

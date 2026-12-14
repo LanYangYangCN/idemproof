@@ -1,0 +1,29 @@
+{
+  "service": "auth",
+  "note": "把 4xx 也纳入重试：401 会被反复重放，且永远不会成功",
+  "retry": {
+    "attempts": 2,
+    "on": ["4xx", "timeout"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/sessions",
+      "effects": ["sessions.create"],
+      "idempotency": {
+        "key": { "expr": "tenant + ':' + body.clientKey" },
+        "store": "dedupe",
+        "unique": true,
+        "claim": "insert-first",
+        "windowMs": 86400000,
+        "cachesErrors": false
+      },
+      "steps": [
+        { "op": "insert", "table": "dedupe", "key": "$key", "unique": true },
+        { "op": "effect", "name": "sessions.create", "rows": 1 },
+        { "op": "throw", "status": 401, "reason": "bad credentials" }
+      ]
+    }
+  ]
+}

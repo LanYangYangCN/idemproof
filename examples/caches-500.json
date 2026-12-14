@@ -1,0 +1,29 @@
+{
+  "service": "billing",
+  "note": "失败响应被写进去重表：之后每次重试都命中那条 500，永远拿不到成功",
+  "retry": {
+    "attempts": 3,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/charges",
+      "effects": ["payments.charge"],
+      "idempotency": {
+        "key": { "expr": "tenant + ':' + body.clientKey" },
+        "store": "dedupe",
+        "unique": true,
+        "claim": "insert-first",
+        "windowMs": 86400000,
+        "cachesErrors": true
+      },
+      "steps": [
+        { "op": "insert", "table": "dedupe", "key": "$key", "unique": true },
+        { "op": "effect", "name": "payments.charge", "rows": 1 },
+        { "op": "throw", "status": 500, "reason": "upstream 5xx" }
+      ]
+    }
+  ]
+}

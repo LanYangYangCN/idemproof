@@ -1,0 +1,20 @@
+{
+  "service": "cart",
+  "note": "PUT 按方法是幂等的，但 handler 往购物车里追加一行：重试就多一行",
+  "retry": {
+    "attempts": 3,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "PUT",
+      "path": "/carts/current/items",
+      "effects": ["cart.append"],
+      "steps": [
+        { "op": "effect", "name": "cart.append", "rows": 1 },
+        { "op": "return", "status": 200 }
+      ]
+    }
+  ]
+}

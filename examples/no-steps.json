@@ -1,0 +1,24 @@
+{
+  "service": "checkout",
+  "note": "只给了声明没给实现：无法验证 claim 与 steps 是否一致",
+  "retry": {
+    "attempts": 3,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/orders",
+      "effects": ["orders.insert"],
+      "idempotency": {
+        "key": { "expr": "tenant + ':' + body.clientKey" },
+        "store": "dedupe",
+        "unique": true,
+        "claim": "insert-first",
+        "windowMs": 86400000,
+        "cachesErrors": false
+      }
+    }
+  ]
+}

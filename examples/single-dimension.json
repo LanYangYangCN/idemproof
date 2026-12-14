@@ -1,0 +1,29 @@
+{
+  "service": "cart",
+  "note": "键只有 tenant：同一租户的两次不同下单会共用一个键",
+  "retry": {
+    "attempts": 3,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/orders",
+      "effects": ["orders.insert"],
+      "idempotency": {
+        "key": { "expr": "tenant" },
+        "store": "dedupe",
+        "unique": true,
+        "claim": "insert-first",
+        "windowMs": 86400000,
+        "cachesErrors": false
+      },
+      "steps": [
+        { "op": "insert", "table": "dedupe", "key": "$key", "unique": true },
+        { "op": "effect", "name": "orders.insert", "rows": 1 },
+        { "op": "return", "status": 201 }
+      ]
+    }
+  ]
+}

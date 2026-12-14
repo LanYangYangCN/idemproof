@@ -1,0 +1,29 @@
+{
+  "service": "checkout",
+  "note": "去重窗口 2s，重试跨度 30s：第三跳时记录已过期，副作用再执行一次",
+  "retry": {
+    "attempts": 3,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/orders",
+      "effects": ["orders.insert"],
+      "idempotency": {
+        "key": { "expr": "tenant + ':' + body.clientKey" },
+        "store": "dedupe",
+        "unique": true,
+        "claim": "insert-first",
+        "windowMs": 2000,
+        "cachesErrors": false
+      },
+      "steps": [
+        { "op": "insert", "table": "dedupe", "key": "$key", "unique": true },
+        { "op": "effect", "name": "orders.insert", "rows": 1 },
+        { "op": "throw", "status": 504, "reason": "timeout" }
+      ]
+    }
+  ]
+}

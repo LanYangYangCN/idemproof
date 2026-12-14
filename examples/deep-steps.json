@@ -1,0 +1,37 @@
+{
+  "service": "pipeline",
+  "note": "9 个副作用步骤：两个同键请求的交错数超过上限，并发这一面只能弃权",
+  "retry": {
+    "attempts": 2,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/batches",
+      "effects": ["steps.run"],
+      "idempotency": {
+        "key": { "expr": "tenant + ':' + body.clientKey" },
+        "store": "dedupe",
+        "unique": true,
+        "claim": "insert-first",
+        "windowMs": 86400000,
+        "cachesErrors": false
+      },
+      "steps": [
+        { "op": "insert", "table": "dedupe", "key": "$key", "unique": true },
+        { "op": "effect", "name": "step.1", "rows": 1 },
+        { "op": "effect", "name": "step.2", "rows": 1 },
+        { "op": "effect", "name": "step.3", "rows": 1 },
+        { "op": "effect", "name": "step.4", "rows": 1 },
+        { "op": "effect", "name": "step.5", "rows": 1 },
+        { "op": "effect", "name": "step.6", "rows": 1 },
+        { "op": "effect", "name": "step.7", "rows": 1 },
+        { "op": "effect", "name": "step.8", "rows": 1 },
+        { "op": "effect", "name": "step.9", "rows": 1 },
+        { "op": "return", "status": 200 }
+      ]
+    }
+  ]
+}

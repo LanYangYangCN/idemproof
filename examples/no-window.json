@@ -1,0 +1,28 @@
+{
+  "service": "checkout",
+  "note": "没声明去重窗口：无法判最后一跳是否落在窗口内",
+  "retry": {
+    "attempts": 3,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/orders",
+      "effects": ["orders.insert"],
+      "idempotency": {
+        "key": { "expr": "tenant + ':' + body.clientKey" },
+        "store": "dedupe",
+        "unique": true,
+        "claim": "insert-first",
+        "cachesErrors": false
+      },
+      "steps": [
+        { "op": "insert", "table": "dedupe", "key": "$key", "unique": true },
+        { "op": "effect", "name": "orders.insert", "rows": 1 },
+        { "op": "return", "status": 201 }
+      ]
+    }
+  ]
+}

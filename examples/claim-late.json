@@ -1,0 +1,29 @@
+{
+  "service": "ledger",
+  "note": "声明 insert-first，实现却是先记账再占位：并发下两笔都记账",
+  "retry": {
+    "attempts": 2,
+    "on": ["timeout", "5xx"],
+    "maxSpanMs": 30000
+  },
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/transfers",
+      "effects": ["ledger.debit"],
+      "idempotency": {
+        "key": { "expr": "tenant + ':' + body.clientKey" },
+        "store": "dedupe",
+        "unique": true,
+        "claim": "insert-first",
+        "windowMs": 86400000,
+        "cachesErrors": false
+      },
+      "steps": [
+        { "op": "effect", "name": "ledger.debit", "rows": 1 },
+        { "op": "insert", "table": "dedupe", "key": "$key", "unique": true },
+        { "op": "return", "status": 201 }
+      ]
+    }
+  ]
+}
